@@ -1,0 +1,428 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == '9627saravanaperumal@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isIsoTimestamp(val) {
+      return val is string && val.size() >= 10 && val.size() <= 40;
+    }
+
+    function isValidStage(stage) {
+      return stage in ['Germination', 'Seedling', 'Tillering', 'Panicle Initiation', 'Flowering', 'Grain Filling', 'Maturity'];
+    }
+
+    function isValidControlMode(mode) {
+      return mode in ['AUTO', 'MANUAL', 'AI_RECOMMENDATION'];
+    }
+
+    function isOwner(ownerId) {
+      return isVerified() && request.auth.uid == ownerId;
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'controlMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'controlMode', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid) && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['operator', 'admin']
+        && isValidControlMode(data.controlMode)
+        && isIsoTimestamp(data.createdAt)
+        && isIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidCultivationChamber(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'varietyId', 'varietyName', 'currentStage', 'cultivationDays', 'controlMode', 'emergencyStop', 'plantedAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'location', 'varietyId', 'varietyName', 'currentStage', 'cultivationDays', 'controlMode', 'emergencyStop', 'plantedAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && (!('location' in data) || (data.location is string && data.location.size() <= 120))
+        && isValidId(data.varietyId)
+        && data.varietyName is string && data.varietyName.size() >= 1 && data.varietyName.size() <= 100
+        && isValidStage(data.currentStage)
+        && data.cultivationDays is number && data.cultivationDays >= 0 && data.cultivationDays <= 365
+        && isValidControlMode(data.controlMode)
+        && data.emergencyStop is bool
+        && isIsoTimestamp(data.plantedAt)
+        && isIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidRiceVariety(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'cycleDays', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'origin', 'cycleDays', 'notes', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && (!('origin' in data) || (data.origin is string && data.origin.size() <= 80))
+        && data.cycleDays is number && data.cycleDays >= 60 && data.cycleDays <= 240
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && isIsoTimestamp(data.createdAt);
+    }
+
+    function isValidGrowthStageRecord(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'chamberId', 'stageName', 'dayNumber', 'plantHeightCm', 'tillerCount', 'recordedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'chamberId', 'stageName', 'dayNumber', 'plantHeightCm', 'tillerCount', 'notes', 'recordedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.chamberId)
+        && isValidStage(data.stageName)
+        && data.dayNumber is number && data.dayNumber >= 0 && data.dayNumber <= 365
+        && data.plantHeightCm is number && data.plantHeightCm >= 0 && data.plantHeightCm <= 300
+        && data.tillerCount is number && data.tillerCount >= 0 && data.tillerCount <= 100
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && isIsoTimestamp(data.recordedAt);
+    }
+
+    function isValidSensorReading(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'deviceId', 'chamberId', 'sourceMode', 'temperature', 'humidity', 'soilMoisture', 'lightIntensity', 'ppfd', 'waterLevel', 'ph', 'ec', 'co2', 'waterTemperature', 'timestamp'])
+        && data.keys().hasOnly(['id', 'ownerId', 'deviceId', 'chamberId', 'sourceMode', 'temperature', 'humidity', 'soilMoisture', 'lightIntensity', 'ppfd', 'waterLevel', 'ph', 'ec', 'co2', 'waterTemperature', 'timestamp'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.deviceId)
+        && isValidId(data.chamberId)
+        && data.sourceMode in ['ONLINE', 'SIMULATED']
+        && data.temperature is number && data.temperature >= -10 && data.temperature <= 70
+        && data.humidity is number && data.humidity >= 0 && data.humidity <= 100
+        && data.soilMoisture is number && data.soilMoisture >= 0 && data.soilMoisture <= 100
+        && data.lightIntensity is number && data.lightIntensity >= 0 && data.lightIntensity <= 150000
+        && data.ppfd is number && data.ppfd >= 0 && data.ppfd <= 3000
+        && data.waterLevel is number && data.waterLevel >= 0 && data.waterLevel <= 100
+        && data.ph is number && data.ph >= 0 && data.ph <= 14
+        && data.ec is number && data.ec >= 0 && data.ec <= 10
+        && data.co2 is number && data.co2 >= 0 && data.co2 <= 10000
+        && data.waterTemperature is number && data.waterTemperature >= 0 && data.waterTemperature <= 60
+        && isIsoTimestamp(data.timestamp);
+    }
+
+    function isValidEnvironmentalTarget(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'varietyId', 'stageName', 'tempMin', 'tempMax', 'humidityMin', 'humidityMax', 'soilMoistureMin', 'soilMoistureMax', 'ppfdTarget', 'photoperiodHours', 'waterLevelTarget', 'phMin', 'phMax', 'ecMin', 'ecMax', 'co2Target', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'varietyId', 'stageName', 'tempMin', 'tempMax', 'humidityMin', 'humidityMax', 'soilMoistureMin', 'soilMoistureMax', 'ppfdTarget', 'photoperiodHours', 'waterLevelTarget', 'phMin', 'phMax', 'ecMin', 'ecMax', 'co2Target', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.varietyId)
+        && isValidStage(data.stageName)
+        && data.tempMin is number && data.tempMax is number && data.tempMin <= data.tempMax
+        && data.humidityMin is number && data.humidityMax is number && data.humidityMin <= data.humidityMax
+        && data.soilMoistureMin is number && data.soilMoistureMax is number
+        && data.ppfdTarget is number && data.ppfdTarget >= 0 && data.ppfdTarget <= 2000
+        && data.photoperiodHours is number && data.photoperiodHours >= 0 && data.photoperiodHours <= 24
+        && data.waterLevelTarget is number && data.waterLevelTarget >= 0 && data.waterLevelTarget <= 100
+        && data.phMin is number && data.phMax is number && data.phMin <= data.phMax
+        && data.ecMin is number && data.ecMax is number && data.ecMin <= data.ecMax
+        && data.co2Target is number && data.co2Target >= 200 && data.co2Target <= 3000
+        && isIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidActuatorStatus(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'deviceId', 'ledIntensity', 'coolingFan', 'exhaustFan', 'circulationFan', 'heater', 'humidifier', 'dehumidifier', 'waterPump', 'solenoidValve', 'nutrientPumpA', 'nutrientPumpB', 'phDownPump', 'co2Valve', 'lastSource', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'deviceId', 'ledIntensity', 'coolingFan', 'exhaustFan', 'circulationFan', 'heater', 'humidifier', 'dehumidifier', 'waterPump', 'solenoidValve', 'nutrientPumpA', 'nutrientPumpB', 'phDownPump', 'co2Valve', 'lastSource', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.deviceId)
+        && data.ledIntensity is number && data.ledIntensity >= 0 && data.ledIntensity <= 100
+        && data.coolingFan is bool
+        && data.exhaustFan is bool
+        && data.circulationFan is bool
+        && data.heater is bool
+        && data.humidifier is bool
+        && data.dehumidifier is bool
+        && data.waterPump is bool
+        && data.solenoidValve is bool
+        && data.nutrientPumpA is bool
+        && data.nutrientPumpB is bool
+        && data.phDownPump is bool
+        && data.co2Valve is bool
+        && data.lastSource in ['AUTO', 'MANUAL', 'AI_APPROVED', 'SAFETY_FALLBACK']
+        && isIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidIrrigationLog(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'deviceId', 'durationSec', 'volumeLiters', 'triggerReason', 'sourceMode', 'timestamp'])
+        && data.keys().hasOnly(['id', 'ownerId', 'deviceId', 'durationSec', 'volumeLiters', 'triggerReason', 'sourceMode', 'timestamp'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.deviceId)
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 600
+        && data.volumeLiters is number && data.volumeLiters >= 0 && data.volumeLiters <= 1000
+        && data.triggerReason is string && data.triggerReason.size() >= 1 && data.triggerReason.size() <= 200
+        && data.sourceMode in ['AUTO', 'MANUAL', 'AI_APPROVED']
+        && isIsoTimestamp(data.timestamp);
+    }
+
+    function isValidNutrientLog(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'deviceId', 'solutionType', 'doseMl', 'sourceMode', 'timestamp'])
+        && data.keys().hasOnly(['id', 'ownerId', 'deviceId', 'solutionType', 'doseMl', 'ecBefore', 'ecAfter', 'phBefore', 'phAfter', 'sourceMode', 'timestamp'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.deviceId)
+        && data.solutionType in ['Nutrient A (N-P-K)', 'Nutrient B (Micro)', 'pH Down', 'pH Up']
+        && data.doseMl is number && data.doseMl > 0 && data.doseMl <= 200
+        && (!('ecBefore' in data) || data.ecBefore is number)
+        && (!('ecAfter' in data) || data.ecAfter is number)
+        && (!('phBefore' in data) || data.phBefore is number)
+        && (!('phAfter' in data) || data.phAfter is number)
+        && data.sourceMode in ['AUTO', 'MANUAL', 'AI_APPROVED']
+        && isIsoTimestamp(data.timestamp);
+    }
+
+    function isValidCropImageAnalysis(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'chamberId', 'imageLabel', 'healthStatus', 'potentialDisease', 'confidenceScore', 'summary', 'nextSteps', 'analyzedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'chamberId', 'imageLabel', 'healthStatus', 'potentialDisease', 'confidenceScore', 'summary', 'nextSteps', 'analyzedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.chamberId)
+        && data.imageLabel is string && data.imageLabel.size() >= 1 && data.imageLabel.size() <= 120
+        && data.healthStatus is string && data.healthStatus.size() >= 1 && data.healthStatus.size() <= 60
+        && data.potentialDisease is string && data.potentialDisease.size() >= 1 && data.potentialDisease.size() <= 160
+        && data.confidenceScore is number && data.confidenceScore >= 0 && data.confidenceScore <= 100
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000
+        && data.nextSteps is string && data.nextSteps.size() >= 1 && data.nextSteps.size() <= 1000
+        && isIsoTimestamp(data.analyzedAt);
+    }
+
+    function isValidAIRecommendation(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'chamberId', 'parameter', 'currentCondition', 'targetCondition', 'identifiedProblem', 'recommendedAction', 'reason', 'priority', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'chamberId', 'parameter', 'currentCondition', 'targetCondition', 'identifiedProblem', 'recommendedAction', 'reason', 'priority', 'status', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.chamberId)
+        && data.parameter is string && data.parameter.size() >= 1 && data.parameter.size() <= 80
+        && data.currentCondition is string && data.currentCondition.size() >= 1 && data.currentCondition.size() <= 240
+        && data.targetCondition is string && data.targetCondition.size() >= 1 && data.targetCondition.size() <= 240
+        && data.identifiedProblem is string && data.identifiedProblem.size() >= 1 && data.identifiedProblem.size() <= 400
+        && data.recommendedAction is string && data.recommendedAction.size() >= 1 && data.recommendedAction.size() <= 400
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 600
+        && data.priority in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
+        && data.status in ['PENDING', 'APPROVED', 'DISMISSED', 'EXECUTED']
+        && isIsoTimestamp(data.createdAt);
+    }
+
+    function isValidAlertRecord(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'deviceId', 'severity', 'category', 'message', 'acknowledged', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'deviceId', 'severity', 'category', 'message', 'acknowledged', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.deviceId)
+        && data.severity in ['CRITICAL', 'WARNING', 'INFO']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 400
+        && data.acknowledged is bool
+        && isIsoTimestamp(data.createdAt);
+    }
+
+    function isValidDeviceRegistry(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'deviceId', 'chamberId', 'firmwareVersion', 'hardwareMode', 'status', 'pollIntervalSec', 'lastReceivedAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'deviceId', 'chamberId', 'firmwareVersion', 'hardwareMode', 'status', 'pollIntervalSec', 'lastReceivedAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.deviceId)
+        && isValidId(data.chamberId)
+        && data.firmwareVersion is string && data.firmwareVersion.size() >= 1 && data.firmwareVersion.size() <= 40
+        && data.hardwareMode in ['REAL_HARDWARE', 'SIMULATED']
+        && data.status in ['ONLINE', 'OFFLINE', 'SIMULATED']
+        && data.pollIntervalSec is number && data.pollIntervalSec >= 1 && data.pollIntervalSec <= 3600
+        && isIsoTimestamp(data.lastReceivedAt)
+        && isIsoTimestamp(data.updatedAt);
+    }
+
+    // Collection rules
+
+    match /admins/{adminId} {
+      allow get: if isVerified() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (incoming().role == 'operator' || isAdmin());
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'controlMode', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /cultivation_chambers/{chamberId} {
+      allow get: if isValidId(chamberId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(chamberId) && isVerified() && isValidCultivationChamber(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(chamberId)
+        && isVerified()
+        && isValidCultivationChamber(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'location', 'varietyId', 'varietyName', 'currentStage', 'cultivationDays', 'controlMode', 'emergencyStop', 'updatedAt']);
+      allow delete: if isValidId(chamberId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /rice_varieties/{varietyId} {
+      allow get: if isValidId(varietyId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(varietyId) && isVerified() && isValidRiceVariety(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(varietyId)
+        && isVerified()
+        && isValidRiceVariety(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'origin', 'cycleDays', 'notes']);
+      allow delete: if isValidId(varietyId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /growth_stages/{stageId} {
+      allow get: if isValidId(stageId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(stageId) && isVerified() && isValidGrowthStageRecord(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(stageId)
+        && isVerified()
+        && isValidGrowthStageRecord(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stageName', 'dayNumber', 'plantHeightCm', 'tillerCount', 'notes']);
+      allow delete: if isValidId(stageId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /sensor_readings/{readingId} {
+      allow get: if isValidId(readingId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(readingId) && isVerified() && isValidSensorReading(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(readingId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /environmental_targets/{targetId} {
+      allow get: if isValidId(targetId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(targetId) && isVerified() && isValidEnvironmentalTarget(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(targetId)
+        && isVerified()
+        && isValidEnvironmentalTarget(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['tempMin', 'tempMax', 'humidityMin', 'humidityMax', 'soilMoistureMin', 'soilMoistureMax', 'ppfdTarget', 'photoperiodHours', 'waterLevelTarget', 'phMin', 'phMax', 'ecMin', 'ecMax', 'co2Target', 'updatedAt']);
+      allow delete: if isValidId(targetId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /actuator_status/{actuatorId} {
+      allow get: if isValidId(actuatorId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(actuatorId) && isVerified() && isValidActuatorStatus(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(actuatorId)
+        && isVerified()
+        && isValidActuatorStatus(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['ledIntensity', 'coolingFan', 'exhaustFan', 'circulationFan', 'heater', 'humidifier', 'dehumidifier', 'waterPump', 'solenoidValve', 'nutrientPumpA', 'nutrientPumpB', 'phDownPump', 'co2Valve', 'lastSource', 'updatedAt']);
+      allow delete: if isValidId(actuatorId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /irrigation_logs/{logId} {
+      allow get: if isValidId(logId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isVerified() && isValidIrrigationLog(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /nutrient_logs/{logId} {
+      allow get: if isValidId(logId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isVerified() && isValidNutrientLog(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /crop_images/{imageId} {
+      allow get: if isValidId(imageId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(imageId) && isVerified() && isValidCropImageAnalysis(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(imageId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /ai_recommendations/{recId} {
+      allow get: if isValidId(recId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(recId) && isVerified() && isValidAIRecommendation(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(recId)
+        && isVerified()
+        && isValidAIRecommendation(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && (existing().status == 'PENDING' || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(recId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /alerts/{alertId} {
+      allow get: if isValidId(alertId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(alertId) && isVerified() && isValidAlertRecord(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(alertId)
+        && isVerified()
+        && isValidAlertRecord(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged']);
+      allow delete: if isValidId(alertId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /device_registry/{deviceId} {
+      allow get: if isValidId(deviceId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(deviceId) && isVerified() && isValidDeviceRegistry(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(deviceId)
+        && isVerified()
+        && isValidDeviceRegistry(incoming())
+        && incoming().ownerId == existing().ownerId
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['chamberId', 'firmwareVersion', 'hardwareMode', 'status', 'pollIntervalSec', 'lastReceivedAt', 'updatedAt']);
+      allow delete: if isValidId(deviceId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

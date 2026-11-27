@@ -1,0 +1,309 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated operator profile and system preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["operator", "admin"] },
+        "controlMode": { "type": "string", "enum": ["AUTO", "MANUAL", "AI_RECOMMENDATION"] },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 }
+      },
+      "required": ["uid", "email", "displayName", "role", "controlMode", "createdAt", "updatedAt"]
+    },
+    "CultivationChamber": {
+      "title": "CultivationChamber",
+      "description": "Controlled-environment rice cultivation chamber configuration and status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "location": { "type": "string", "maxLength": 120 },
+        "varietyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "varietyName": { "type": "string", "maxLength": 100 },
+        "currentStage": { "type": "string", "enum": ["Germination", "Seedling", "Tillering", "Panicle Initiation", "Flowering", "Grain Filling", "Maturity"] },
+        "cultivationDays": { "type": "number" },
+        "controlMode": { "type": "string", "enum": ["AUTO", "MANUAL", "AI_RECOMMENDATION"] },
+        "emergencyStop": { "type": "boolean" },
+        "plantedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "name", "varietyId", "varietyName", "currentStage", "cultivationDays", "controlMode", "emergencyStop", "plantedAt", "updatedAt"]
+    },
+    "RiceVariety": {
+      "title": "RiceVariety",
+      "description": "Rice cultivar definition with total cycle duration and stage-specific environmental profiles.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "origin": { "type": "string", "maxLength": 80 },
+        "cycleDays": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "name", "cycleDays", "createdAt"]
+    },
+    "GrowthStageRecord": {
+      "title": "GrowthStageRecord",
+      "description": "Growth stage progression log, height measurements, and phenological notes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chamberId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stageName": { "type": "string", "enum": ["Germination", "Seedling", "Tillering", "Panicle Initiation", "Flowering", "Grain Filling", "Maturity"] },
+        "dayNumber": { "type": "number" },
+        "plantHeightCm": { "type": "number" },
+        "tillerCount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "recordedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "chamberId", "stageName", "dayNumber", "plantHeightCm", "tillerCount", "recordedAt"]
+    },
+    "SensorReading": {
+      "title": "SensorReading",
+      "description": "Timestamped environmental sensor telemetry from an ESP32 node or simulator.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chamberId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceMode": { "type": "string", "enum": ["ONLINE", "SIMULATED"] },
+        "temperature": { "type": "number" },
+        "humidity": { "type": "number" },
+        "soilMoisture": { "type": "number" },
+        "lightIntensity": { "type": "number" },
+        "ppfd": { "type": "number" },
+        "waterLevel": { "type": "number" },
+        "ph": { "type": "number" },
+        "ec": { "type": "number" },
+        "co2": { "type": "number" },
+        "waterTemperature": { "type": "number" },
+        "timestamp": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "deviceId", "chamberId", "sourceMode", "temperature", "humidity", "soilMoisture", "lightIntensity", "ppfd", "waterLevel", "ph", "ec", "co2", "waterTemperature", "timestamp"]
+    },
+    "EnvironmentalTarget": {
+      "title": "EnvironmentalTarget",
+      "description": "Stage-specific environmental target ranges for a rice variety.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "varietyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stageName": { "type": "string", "enum": ["Germination", "Seedling", "Tillering", "Panicle Initiation", "Flowering", "Grain Filling", "Maturity"] },
+        "tempMin": { "type": "number" },
+        "tempMax": { "type": "number" },
+        "humidityMin": { "type": "number" },
+        "humidityMax": { "type": "number" },
+        "soilMoistureMin": { "type": "number" },
+        "soilMoistureMax": { "type": "number" },
+        "ppfdTarget": { "type": "number" },
+        "photoperiodHours": { "type": "number" },
+        "waterLevelTarget": { "type": "number" },
+        "phMin": { "type": "number" },
+        "phMax": { "type": "number" },
+        "ecMin": { "type": "number" },
+        "ecMax": { "type": "number" },
+        "co2Target": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "varietyId", "stageName", "tempMin", "tempMax", "humidityMin", "humidityMax", "soilMoistureMin", "soilMoistureMax", "ppfdTarget", "photoperiodHours", "waterLevelTarget", "phMin", "phMax", "ecMin", "ecMax", "co2Target", "updatedAt"]
+    },
+    "ActuatorStatus": {
+      "title": "ActuatorStatus",
+      "description": "Current actuator states and execution metadata for an ESP32 chamber controller.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ledIntensity": { "type": "number" },
+        "coolingFan": { "type": "boolean" },
+        "exhaustFan": { "type": "boolean" },
+        "circulationFan": { "type": "boolean" },
+        "heater": { "type": "boolean" },
+        "humidifier": { "type": "boolean" },
+        "dehumidifier": { "type": "boolean" },
+        "waterPump": { "type": "boolean" },
+        "solenoidValve": { "type": "boolean" },
+        "nutrientPumpA": { "type": "boolean" },
+        "nutrientPumpB": { "type": "boolean" },
+        "phDownPump": { "type": "boolean" },
+        "co2Valve": { "type": "boolean" },
+        "lastSource": { "type": "string", "enum": ["AUTO", "MANUAL", "AI_APPROVED", "SAFETY_FALLBACK"] },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "deviceId", "ledIntensity", "coolingFan", "exhaustFan", "circulationFan", "heater", "humidifier", "dehumidifier", "waterPump", "solenoidValve", "nutrientPumpA", "nutrientPumpB", "phDownPump", "co2Valve", "lastSource", "updatedAt"]
+    },
+    "IrrigationLog": {
+      "title": "IrrigationLog",
+      "description": "Historical water pump and solenoid irrigation execution events.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "durationSec": { "type": "number" },
+        "volumeLiters": { "type": "number" },
+        "triggerReason": { "type": "string", "maxLength": 200 },
+        "sourceMode": { "type": "string", "enum": ["AUTO", "MANUAL", "AI_APPROVED"] },
+        "timestamp": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "deviceId", "durationSec", "volumeLiters", "triggerReason", "sourceMode", "timestamp"]
+    },
+    "NutrientLog": {
+      "title": "NutrientLog",
+      "description": "Historical nutrient dosing and pH/EC correction records.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "solutionType": { "type": "string", "enum": ["Nutrient A (N-P-K)", "Nutrient B (Micro)", "pH Down", "pH Up"] },
+        "doseMl": { "type": "number" },
+        "ecBefore": { "type": "number" },
+        "ecAfter": { "type": "number" },
+        "phBefore": { "type": "number" },
+        "phAfter": { "type": "number" },
+        "sourceMode": { "type": "string", "enum": ["AUTO", "MANUAL", "AI_APPROVED"] },
+        "timestamp": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "deviceId", "solutionType", "doseMl", "sourceMode", "timestamp"]
+    },
+    "CropImageAnalysis": {
+      "title": "CropImageAnalysis",
+      "description": "Computer vision crop health analysis metadata and Gemini visual diagnostic summary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chamberId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "imageLabel": { "type": "string", "maxLength": 120 },
+        "healthStatus": { "type": "string", "maxLength": 60 },
+        "potentialDisease": { "type": "string", "maxLength": 160 },
+        "confidenceScore": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "nextSteps": { "type": "string", "maxLength": 1000 },
+        "analyzedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "chamberId", "imageLabel", "healthStatus", "potentialDisease", "confidenceScore", "summary", "nextSteps", "analyzedAt"]
+    },
+    "AIRecommendation": {
+      "title": "AIRecommendation",
+      "description": "Structured Gemini cultivation optimization recommendation awaiting or recording operator approval.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chamberId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parameter": { "type": "string", "maxLength": 80 },
+        "currentCondition": { "type": "string", "maxLength": 240 },
+        "targetCondition": { "type": "string", "maxLength": 240 },
+        "identifiedProblem": { "type": "string", "maxLength": 400 },
+        "recommendedAction": { "type": "string", "maxLength": 400 },
+        "reason": { "type": "string", "maxLength": 600 },
+        "priority": { "type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"] },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "DISMISSED", "EXECUTED"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "chamberId", "parameter", "currentCondition", "targetCondition", "identifiedProblem", "recommendedAction", "reason", "priority", "status", "createdAt"]
+    },
+    "AlertRecord": {
+      "title": "AlertRecord",
+      "description": "System safety, threshold violation, or hardware disconnection alert.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "severity": { "type": "string", "enum": ["CRITICAL", "WARNING", "INFO"] },
+        "category": { "type": "string", "maxLength": 60 },
+        "message": { "type": "string", "maxLength": 400 },
+        "acknowledged": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "deviceId", "severity", "category", "message", "acknowledged", "createdAt"]
+    },
+    "DeviceRegistry": {
+      "title": "DeviceRegistry",
+      "description": "Registered ESP32 microcontroller node and connectivity mode.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chamberId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "firmwareVersion": { "type": "string", "maxLength": 40 },
+        "hardwareMode": { "type": "string", "enum": ["REAL_HARDWARE", "SIMULATED"] },
+        "status": { "type": "string", "enum": ["ONLINE", "OFFLINE", "SIMULATED"] },
+        "pollIntervalSec": { "type": "number" },
+        "lastReceivedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "deviceId", "chamberId", "firmwareVersion", "hardwareMode", "status", "pollIntervalSec", "lastReceivedAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated operator profile isolated per UID."
+    },
+    "/cultivation_chambers/{chamberId}": {
+      "schema": { "$ref": "#/entities/CultivationChamber" },
+      "description": "Controlled-environment rice chambers owned by operator."
+    },
+    "/rice_varieties/{varietyId}": {
+      "schema": { "$ref": "#/entities/RiceVariety" },
+      "description": "Rice varieties configured for cultivation."
+    },
+    "/growth_stages/{stageId}": {
+      "schema": { "$ref": "#/entities/GrowthStageRecord" },
+      "description": "Phenological growth stage history and plant measurements."
+    },
+    "/sensor_readings/{readingId}": {
+      "schema": { "$ref": "#/entities/SensorReading" },
+      "description": "Historical environmental telemetry from ESP32 devices or simulator."
+    },
+    "/environmental_targets/{targetId}": {
+      "schema": { "$ref": "#/entities/EnvironmentalTarget" },
+      "description": "Variety and growth stage target parameter bounds."
+    },
+    "/actuator_status/{actuatorId}": {
+      "schema": { "$ref": "#/entities/ActuatorStatus" },
+      "description": "Current actuator state snapshots."
+    },
+    "/irrigation_logs/{logId}": {
+      "schema": { "$ref": "#/entities/IrrigationLog" },
+      "description": "Irrigation pump and solenoid execution log."
+    },
+    "/nutrient_logs/{logId}": {
+      "schema": { "$ref": "#/entities/NutrientLog" },
+      "description": "Nutrient dosing and pH/EC correction log."
+    },
+    "/crop_images/{imageId}": {
+      "schema": { "$ref": "#/entities/CropImageAnalysis" },
+      "description": "AI crop health computer vision analysis reports."
+    },
+    "/ai_recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/AIRecommendation" },
+      "description": "Gemini cultivation recommendations and approval history."
+    },
+    "/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/AlertRecord" },
+      "description": "Safety, sensor fault, and environmental threshold alerts."
+    },
+    "/device_registry/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceRegistry" },
+      "description": "ESP32 hardware node registry."
+    }
+  }
+}
